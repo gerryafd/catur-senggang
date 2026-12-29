@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Catur Senggang - Online Real-Time</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-navy: #0b1120;
+      --panel-bg: #131c31;
+      --panel-border: #243252;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #172554 0%, #0b1120 65%, #060a14 100%);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    .font-game { font-family: 'Fredoka', 'Inter', sans-serif; }
+
+    .arcade-panel {
+      background: rgba(19, 28, 49, 0.92);
+      border: 2px solid var(--panel-border);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .board-frame {
+      background: #0f172a;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.2), inset 0 0 16px rgba(0, 0, 0, 0.65);
+    }
+
+    .btn-arcade {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-arcade:active { transform: translateY(2px) scale(0.97); }
+    .btn-arcade:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .chess-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: clamp(22px, 8.2vw, 44px);
+      line-height: 1;
+      transition: filter 0.1s ease;
+    }
+
+    .sq.light { background: #cbd5e1; }
+    .sq.dark { background: #334155; }
+    .sq.last-move.light { background: #fde68a; }
+    .sq.last-move.dark { background: #b45309; }
+    .sq.selected { box-shadow: inset 0 0 0 3px #38bdf8; background: #0284c7 !important; }
+    .sq.in-check { background: radial-gradient(circle, #f43f5e 0%, #881337 100%) !important; }
+
+    .piece-w {
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(0,0,0,0.75), 0 0 1px #0f172a;
+    }
+    .piece-b {
+      color: #090e1a;
+      text-shadow: 0 1px 2px rgba(255,255,255,0.45);
+    }
+
+    .hint-dot {
+      position: absolute;
+      width: 28%;
+      height: 28%;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.38);
+      pointer-events: none;
+    }
+    .hint-ring {
+      position: absolute;
+      width: 82%;
+      height: 82%;
+      border-radius: 999px;
+      border: 4px solid rgba(244, 63, 94, 0.72);
+      pointer-events: none;
+    }
+
+    .clock-active {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+      background: rgba(2, 132, 199, 0.18) !important;
+    }
+    .clock-low {
+      border-color: #f43f5e !important;
+      color: #fda4af !important;
+      animation: pulseLow 0.9s infinite alternate;
+    }
+    @keyframes pulseLow {
+      from { background: rgba(136, 19, 55, 0.25); }
+      to { background: rgba(244, 63, 94, 0.4); }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2 sm:p-4">
+
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/95 border border-cyan-400 text-xs sm:text-sm font-semibold text-cyan-100 shadow-2xl max-w-[92vw] text-center">
+    Notifikasi
+  </div>
+
+  <!-- HEADER -->
+  <header class="w-full max-w-2xl flex items-center justify-between px-1 py-1 mb-2">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 via-cyan-400 to-indigo-500 p-0.5 shadow-lg">
+        <div class="w-full h-full rounded-[10px] bg-slate-950 flex items-center justify-center font-game text-base text-white">
+          ♞
+        </div>
+      </div>
+      <div>
+        <h1 class="font-game text-lg sm:text-xl leading-none tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300">
+          Catur Senggang
+        </h1>
+        <p class="text-[10px] sm:text-xs text-slate-400">Online P2P • Jam Catur • AI Level</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <span id="roomBadge" class="hidden px-2 py-1 rounded-xl bg-slate-900 border border-amber-400/50 text-amber-300 font-game text-xs tracking-widest">----</span>
+      <button id="btnSound" type="button" class="btn-arcade px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-semibold text-slate-200 hover:border-cyan-400">
+        🔊
+      </button>
+      <button id="btnHome" type="button" class="hidden btn-arcade px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-semibold text-rose-200 hover:border-rose-400">
+        Keluar
+      </button>
+    </div>
+  </header>
+
+  <!-- LOBBY -->
+  <main id="screenLobby" class="w-full max-w-md my-auto">
+    <div class="arcade-panel rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="text-center">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-semibold mb-2">
+          <span>⏱</span> Jam Catur • 10+ Level AI • Skor Ronde
+        </div>
+        <h2 class="font-game text-2xl sm:text-3xl text-white">Catur Senggang</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Main berdua online via kode 4 huruf, 1 HP bergantian, atau uji tanding melawan AI.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 bg-slate-900/70 p-3 rounded-2xl border border-slate-800">
+        <div>
+          <label for="selectTime" class="block text-[11px] font-semibold text-slate-400 mb-1 uppercase tracking-wider">Waktu (Timer)</label>
+          <select id="selectTime" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-cyan-400">
+            <option value="180">3 Menit (Blitz)</option>
+            <option value="300" selected>5 Menit</option>
+            <option value="600">10 Menit (Rapid)</option>
+            <option value="0">Tanpa Timer</option>
+          </select>
+        </div>
+        <div>
+          <label for="nameInput" class="block text-[11px] font-semibold text-slate-400 mb-1 uppercase tracking-wider">Nama Kamu</label>
+          <input id="nameInput" type="text" maxlength="12" placeholder="Pemain 1" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-2 text-xs sm:text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <div class="bg-slate-900/70 p-3 rounded-2xl border border-slate-800 flex flex-col gap-2.5">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label for="selectAiLevel" class="block text-[11px] font-semibold text-amber-300 mb-1 uppercase tracking-wider">Level AI (Rating)</label>
+            <select id="selectAiLevel" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-400">
+              <option value="E">Kelas E (1000–1199)</option>
+              <option value="D">Kelas D (1200–1399)</option>
+              <option value="C" selected>Kelas C (1400–1599)</option>
+              <option value="B">Kelas B (1600–1799)</option>
+              <option value="A">Kelas A (1800–1999)</option>
+              <option value="EXPERT">Expert / NCM (2000–2199)</option>
+              <option value="CM_NM">CM / NM (2200–2299)</option>
+              <option value="FM">FIDE Master / FM (2300–2399)</option>
+              <option value="IM">Intl Master / IM (2400–2499)</option>
+              <option value="GM">Grandmaster / GM (2500+)</option>
+              <option value="SGM">Super-GM (2700+)</option>
+            </select>
+          </div>
+          <div>
+            <label for="selectAiSide" class="block text-[11px] font-semibold text-cyan-300 mb-1 uppercase tracking-wider">Bidakmu</label>
+            <select id="selectAiSide" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-cyan-400">
+              <option value="w" selected>♔ Putih</option>
+              <option value="b">♚ Hitam</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400">
+          *2200+ disimulasikan dengan pencarian taktis &amp; batas waktu browser (bukan rating FIDE resmi).
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnSoloAI" type="button" class="btn-arcade py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-game text-sm sm:text-base shadow-lg">
+            Lawan AI
+          </button>
+          <button id="btnLocal2P" type="button" class="btn-arcade py-2.5 rounded-2xl bg-gradient-to-r from-indigo-400 to-blue-500 text-slate-950 font-game text-sm sm:text-base shadow-lg">
+            2P (1 HP)
+          </button>
+        </div>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-slate-700/80"></div>
+          <span class="flex-shrink mx-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Main Berdua (Online)</span>
+          <div class="flex-grow border-t border-slate-700/80"></div>
+        </div>
+
+        <button id="btnCreateRoom" type="button" class="btn-arcade w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 font-game text-lg shadow-lg">
+          Buat Room Baru
+        </button>
+
+        <div class="flex gap-2">
+          <input id="codeInput" type="text" maxlength="4" placeholder="KODE" class="w-28 text-center uppercase tracking-widest rounded-2xl bg-slate-900 border border-slate-700 px-3 py-2.5 font-game text-lg text-amber-300 placeholder-slate-600 focus:outline-none focus:border-amber-400" />
+          <button id="btnJoinRoom" type="button" class="btn-arcade flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-game text-lg shadow-lg">
+            Gabung Room
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- WAITING ROOM -->
+  <section id="screenWaiting" class="hidden w-full max-w-md my-auto">
+    <div class="arcade-panel rounded-3xl p-6 text-center flex flex-col gap-4">
+      <h2 id="waitTitle" class="font-game text-2xl text-cyan-300">Menunggu Lawan...</h2>
+      <p id="waitDesc" class="text-xs sm:text-sm text-slate-300">Bagikan kode 4 huruf ini ke pasanganmu:</p>
+
+      <div class="bg-slate-950/90 border-2 border-dashed border-cyan-400/70 rounded-2xl py-4 px-4 flex flex-col items-center gap-2">
+        <div id="waitCode" class="font-game text-5xl tracking-[0.25em] text-amber-300 select-all">----</div>
+        <button id="btnCopyCode" type="button" class="btn-arcade px-4 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-xs font-semibold text-cyan-200">
+          📋 Salin Kode Room
+        </button>
+      </div>
+
+      <button id="btnCancelRoom" type="button" class="btn-arcade w-full py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-semibold text-slate-200">
+        Batal &amp; Kembali
+      </button>
+    </div>
+  </section>
+
+  <!-- GAME ARENA -->
+  <section id="screenGame" class="hidden w-full max-w-[500px] flex-1 flex flex-col items-center justify-center gap-2">
+
+    <!-- Series win scoreboard -->
+    <div id="seriesBar" class="w-full arcade-panel rounded-2xl px-3 py-1.5 flex items-center justify-between text-xs">
+      <span class="text-slate-400 font-semibold">Menang Ronde</span>
+      <div class="flex items-center gap-2 font-game text-sm">
+        <span id="seriesMyName" class="text-cyan-300 truncate max-w-[90px]">Putih</span>
+        <span id="seriesMyWins" class="px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200">0</span>
+        <span class="text-slate-500">-</span>
+        <span id="seriesOppWins" class="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200">0</span>
+        <span id="seriesOppName" class="text-amber-300 truncate max-w-[90px]">Hitam</span>
+      </div>
+    </div>
+
+    <!-- Top Player Bar (Opponent / Black) -->
+    <div id="topBar" class="w-full arcade-panel rounded-2xl px-3 py-2 flex items-center justify-between gap-2 transition-all">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="topColorDot" class="w-3.5 h-3.5 rounded-full bg-slate-900 border-2 border-slate-400 shrink-0"></span>
+        <div class="min-w-0">
+          <div id="topName" class="font-game text-sm text-white truncate">Hitam</div>
+          <div id="topCaptured" class="text-[11px] text-slate-300 min-h-[14px] tracking-tighter"></div>
+        </div>
+      </div>
+      <div id="topClock" class="font-game text-xl tabular-nums px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-700 text-slate-200">
+        05:00
+      </div>
+    </div>
+
+    <!-- Chessboard -->
+    <div class="board-frame rounded-2xl p-1.5 w-full">
+      <div id="board" class="chess-grid"></div>
+    </div>
+
+    <!-- Bottom Player Bar (Me / White) -->
+    <div id="bottomBar" class="w-full arcade-panel rounded-2xl px-3 py-2 flex items-center justify-between gap-2 transition-all">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="bottomColorDot" class="w-3.5 h-3.5 rounded-full bg-white border-2 border-cyan-300 shrink-0"></span>
+        <div class="min-w-0">
+          <div id="bottomName" class="font-game text-sm text-cyan-200 truncate">Putih</div>
+          <div id="bottomCaptured" class="text-[11px] text-slate-300 min-h-[14px] tracking-tighter"></div>
+        </div>
+      </div>
+      <div id="bottomClock" class="font-game text-xl tabular-nums px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-700 text-cyan-200">
+        05:00
+      </div>
+    </div>
+
+    <!-- Status + quick actions -->
+    <div class="w-full flex items-center justify-between gap-2 px-1">
+      <span id="turnStatus" class="text-xs font-semibold text-slate-300">Giliran Putih</span>
+      <div class="flex gap-1.5">
+        <button id="btnUndo" type="button" class="btn-arcade px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">
+          ↩ Undo
+        </button>
+        <button id="btnResign" type="button" class="btn-arcade px-2.5 py-1 rounded-xl bg-rose-950/70 border border-rose-500/50 text-xs font-semibold text-rose-200">
+          Menyerah
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROMOTION MODAL -->
+  <div id="modalPromo" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="arcade-panel rounded-3xl p-5 text-center flex flex-col gap-3 border-2 border-amber-400/70">
+      <h3 class="font-game text-xl text-amber-300">Promosi Pion</h3>
+      <p class="text-xs text-slate-300">Pilih bidak pengganti:</p>
+      <div id="promoChoices" class="flex gap-2 justify-center"></div>
+    </div>
+  </div>
+
+  <!-- RESULT MODAL -->
+  <div id="modalResult" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="arcade-panel rounded-3xl p-6 w-full max-w-sm text-center flex flex-col gap-4 border-2 border-cyan-400/60">
+      <div id="resEmoji" class="text-5xl">🏆</div>
+      <div>
+        <h2 id="resTitle" class="font-game text-3xl text-amber-300">SKAKMAT!</h2>
+        <p id="resDesc" class="text-sm text-slate-300 mt-1">Putih menang</p>
+        <p id="resSeries" class="text-xs font-semibold text-cyan-200 mt-1.5">Total Menang: 0 - 0</p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="btnRematch" type="button" class="btn-arcade w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-game text-lg shadow-lg">
+          Main Lagi (Rematch)
+        </button>
+        <button id="btnResultHome" type="button" class="btn-arcade w-full py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-semibold text-slate-200">
+          Kembali ke Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const ROOM_PREFIX = 'catursenggang-';
+  const UNICODE = {
+    w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙' },
+    b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' }
+  };
+  const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+
+  const AI_PROFILES = {
+    E:      { label: 'AI Kelas E (1000–1199)',       depth: 1, timeMs: 60,   blunderRate: 0.55, noise: 160 },
+    D:      { label: 'AI Kelas D (1200–1399)',       depth: 2, timeMs: 90,   blunderRate: 0.36, noise: 110 },
+    C:      { label: 'AI Kelas C (1400–1599)',       depth: 2, timeMs: 130,  blunderRate: 0.22, noise: 70  },
+    B:      { label: 'AI Kelas B (1600–1799)',       depth: 3, timeMs: 180,  blunderRate: 0.14, noise: 45  },
+    A:      { label: 'AI Kelas A (1800–1999)',       depth: 3, timeMs: 260,  blunderRate: 0.08, noise: 26  },
+    EXPERT: { label: 'AI Expert/NCM (2000–2199)',    depth: 3, timeMs: 360,  blunderRate: 0.04, noise: 14  },
+    CM_NM:  { label: 'AI CM/NM (2200–2299)',         depth: 4, timeMs: 480,  blunderRate: 0.02, noise: 8   },
+    FM:     { label: 'AI FIDE Master (2300–2399)',    depth: 4, timeMs: 620,  blunderRate: 0.01, noise: 4   },
+    IM:     { label: 'AI Intl Master (2400–2499)',    depth: 4, timeMs: 780,  blunderRate: 0.005,noise: 2   },
+    GM:     { label: 'AI Grandmaster (2500+)',       depth: 4, timeMs: 950,  blunderRate: 0,    noise: 0   },
+    SGM:    { label: 'AI Super-GM (2700+)',          depth: 5, timeMs: 1200, blunderRate: 0,    noise: 0   }
+  };
+
+  const PST = {
+    P: [
+      [0,0,0,0,0,0,0,0],
+      [50,50,50,50,50,50,50,50],
+      [10,10,20,30,30,20,10,10],
+      [5,5,10,25,25,10,5,5],
+      [0,0,0,20,20,0,0,0],
+      [5,-5,-10,0,0,-10,-5,5],
+      [5,10,10,-20,-20,10,10,5],
+      [0,0,0,0,0,0,0,0]
+    ],
+    N: [
+      [-50,-40,-30,-30,-30,-30,-40,-50],
+      [-40,-20,0,0,0,0,-20,-40],
+      [-30,0,10,15,15,10,0,-30],
+      [-30,5,15,20,20,15,5,-30],
+      [-30,0,15,20,20,15,0,-30],
+      [-30,5,10,15,15,10,5,-30],
+      [-40,-20,0,5,5,0,-20,-40],
+      [-50,-40,-30,-30,-30,-30,-40,-50]
+    ],
+    B: [
+      [-20,-10,-10,-10,-10,-10,-10,-20],
+      [-10,0,0,0,0,0,0,-10],
+      [-10,0,5,10,10,5,0,-10],
+      [-10,5,5,10,10,5,5,-10],
+      [-10,0,10,10,10,10,0,-10],
+      [-10,10,10,10,10,10,10,-10],
+      [-10,5,0,0,0,0,5,-10],
+      [-20,-10,-10,-10,-10,-10,-10,-20]
+    ],
+    R: [
+      [0,0,0,0,0,0,0,0],
+      [5,10,10,10,10,10,10,5],
+      [-5,0,0,0,0,0,0,-5],
+      [-5,0,0,0,0,0,0,-5],
+      [-5,0,0,0,0,0,0,-5],
+      [-5,0,0,0,0,0,0,-5],
+      [-5,0,0,0,0,0,0,-5],
+      [0,0,0,5,5,0,0,0]
+    ],
+    Q: [
+      [-20,-10,-10,-5,-5,-10,-10,-20],
+      [-10,0,0,0,0,0,0,-10],
+      [-10,0,5,5,5,5,0,-10],
+      [-5,0,5,5,5,5,0,-5],
+      [0,0,5,5,5,5,0,-5],
+      [-10,5,5,5,5,5,0,-10],
+      [-10,0,5,0,0,0,0,-10],
+      [-20,-10,-10,-5,-5,-10,-10,-20]
+    ],
+    K: [
+      [-30,-40,-40,-50,-50,-40,-40,-30],
+      [-30,-40,-40,-50,-50,-40,-40,-30],
+      [-30,-40,-40,-50,-50,-40,-40,-30],
+      [-30,-40,-40,-50,-50,-40,-40,-30],
+      [-20,-30,-30,-40,-40,-30,-30,-20],
+      [-10,-20,-20,-20,-20,-20,-20,-10],
+      [20,20,0,0,0,0,20,20],
+      [20,30,10,0,0,10,30,20]
+    ]
+  };
+
+  let soundEnabled = true;
+  let audioCtx = null;
+  function playTone(freq, dur = 0.06, type = 'triangle', vol = 0.08) {
+    if (!soundEnabled) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur + 0.01);
+    } catch (_) {}
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+
+  const state = {
+    mode: 'ai',
+    aiLevel: 'C',
+    myColor: 'w',
+    playerName: 'Putih',
+    oppName: 'Hitam',
+    roomCode: '',
+    baseTime: 300,
+    timeLeft: { w: 300, b: 300 },
+    board: [],
+    turn: 'w',
+    castling: { wK: true, wQ: true, bK: true, bQ: true },
+    enPassant: null,
+    selected: null,
+    legalMoves: [],
+    lastMove: null,
+    captured: { w: [], b: [] },
+    history: [],
+    gameOver: false,
+    aiThinking: false,
+    wins: { w: 0, b: 0 },
+    matchId: 1,
+    scoredMatchId: 0,
+    pendingPromo: null,
+    clockTimer: null,
+    peer: null,
+    conn: null
+  };
+
+  function getAIColor() {
+    return state.myColor === 'w' ? 'b' : 'w';
+  }
+
+  function showScreen(name) {
+    document.getElementById('screenLobby').classList.toggle('hidden', name !== 'lobby');
+    document.getElementById('screenWaiting').classList.toggle('hidden', name !== 'waiting');
+    document.getElementById('screenGame').classList.toggle('hidden', name !== 'game');
+    document.getElementById('modalResult').classList.add('hidden');
+    document.getElementById('modalPromo').classList.add('hidden');
+    document.getElementById('btnHome').classList.toggle('hidden', name === 'lobby');
+    document.getElementById('roomBadge').classList.toggle('hidden', state.mode !== 'online' || !state.roomCode);
+    document.getElementById('btnUndo').classList.toggle('hidden', state.mode === 'online');
+  }
+
+  function createInitialBoard() {
+    const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+    const back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+    for (let c = 0; c < 8; c++) {
+      b[0][c] = { color: 'b', type: back[c] };
+      b[1][c] = { color: 'b', type: 'P' };
+      b[6][c] = { color: 'w', type: 'P' };
+      b[7][c] = { color: 'w', type: back[c] };
+    }
+    return b;
+  }
+
+  function cloneBoard(b) {
+    return b.map(row => row.map(cell => (cell ? { ...cell } : null)));
+  }
+
+  function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+  function findKing(b, color) {
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (b[r][c]?.color === color && b[r][c]?.type === 'K') return { r, c };
+      }
+    }
+    return null;
+  }
+
+  function isSquareAttacked(b, targetR, targetC, byColor) {
+    const pawnDir = byColor === 'w' ? 1 : -1;
+    for (const dc of [-1, 1]) {
+      const pr = targetR + pawnDir, pc = targetC + dc;
+      if (inBounds(pr, pc) && b[pr][pc]?.color === byColor && b[pr][pc]?.type === 'P') return true;
+    }
+    const knightD = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+    for (const [dr, dc] of knightD) {
+      const nr = targetR + dr, nc = targetC + dc;
+      if (inBounds(nr, nc) && b[nr][nc]?.color === byColor && b[nr][nc]?.type === 'N') return true;
+    }
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+    for (let i = 0; i < dirs.length; i++) {
+      const [dr, dc] = dirs[i];
+      let r = targetR + dr, c = targetC + dc;
+      while (inBounds(r, c)) {
+        const p = b[r][c];
+        if (p) {
+          if (p.color === byColor) {
+            if (i < 4 && (p.type === 'R' || p.type === 'Q')) return true;
+            if (i >= 4 && (p.type === 'B' || p.type === 'Q')) return true;
+          }
+          break;
+        }
+        r += dr; c += dc;
+      }
+    }
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const kr = targetR + dr, kc = targetC + dc;
+        if (inBounds(kr, kc) && b[kr][kc]?.color === byColor && b[kr][kc]?.type === 'K') return true;
+      }
+    }
+    return false;
+  }
+
+  function isInCheck(b, color) {
+    const k = findKing(b, color);
+    if (!k) return false;
+    return isSquareAttacked(b, k.r, k.c, color === 'w' ? 'b' : 'w');
+  }
+
+  function generatePseudoMoves(b, r, c, castling, enPassant) {
+    const p = b[r][c];
+    if (!p) return [];
+    const moves = [];
+    const opp = p.color === 'w' ? 'b' : 'w';
+
+    if (p.type === 'P') {
+      const dir = p.color === 'w' ? -1 : 1;
+      const startRow = p.color === 'w' ? 6 : 1;
+      const promoRow = p.color === 'w' ? 0 : 7;
+      if (inBounds(r + dir, c) && !b[r + dir][c]) {
+        moves.push({ fromR: r, fromC: c, toR: r + dir, toC: c, promo: r + dir === promoRow });
+        if (r === startRow && !b[r + 2 * dir][c]) {
+          moves.push({ fromR: r, fromC: c, toR: r + 2 * dir, toC: c, doubleStep: true });
+        }
+      }
+      for (const dc of [-1, 1]) {
+        const nr = r + dir, nc = c + dc;
+        if (!inBounds(nr, nc)) continue;
+        if (b[nr][nc]?.color === opp) {
+          moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: true, promo: nr === promoRow });
+        } else if (enPassant && enPassant.r === nr && enPassant.c === nc) {
+          moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: true, enPassant: true });
+        }
+      }
+    } else if (p.type === 'N') {
+      for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (inBounds(nr, nc) && b[nr][nc]?.color !== p.color) {
+          moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: !!b[nr][nc] });
+        }
+      }
+    } else if (p.type === 'B' || p.type === 'R' || p.type === 'Q') {
+      const dirs = [];
+      if (p.type !== 'B') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+      if (p.type !== 'R') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+      for (const [dr, dc] of dirs) {
+        let nr = r + dr, nc = c + dc;
+        while (inBounds(nr, nc)) {
+          if (!b[nr][nc]) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+          else {
+            if (b[nr][nc].color === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: true });
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+    } else if (p.type === 'K') {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nr = r + dr, nc = c + dc;
+          if (inBounds(nr, nc) && b[nr][nc]?.color !== p.color) {
+            moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, capture: !!b[nr][nc] });
+          }
+        }
+      }
+      const row = p.color === 'w' ? 7 : 0;
+      if (r === row && c === 4 && !isSquareAttacked(b, row, 4, opp)) {
+        if ((p.color === 'w' ? castling.wK : castling.bK) && !b[row][5] && !b[row][6] &&
+            !isSquareAttacked(b, row, 5, opp) && !isSquareAttacked(b, row, 6, opp)) {
+          moves.push({ fromR: row, fromC: 4, toR: row, toC: 6, castle: 'K' });
+        }
+        if ((p.color === 'w' ? castling.wQ : castling.bQ) && !b[row][3] && !b[row][2] && !b[row][1] &&
+            !isSquareAttacked(b, row, 3, opp) && !isSquareAttacked(b, row, 2, opp)) {
+          moves.push({ fromR: row, fromC: 4, toR: row, toC: 2, castle: 'Q' });
+        }
+      }
+    }
+    return moves;
+  }
+
+  function applyMoveToBoard(b, move, promoType = 'Q') {
+    const nb = cloneBoard(b);
+    const piece = nb[move.fromR][move.fromC];
+    nb[move.fromR][move.fromC] = null;
+    if (move.enPassant) nb[move.fromR][move.toC] = null;
+    nb[move.toR][move.toC] = { color: piece.color, type: move.promo ? promoType : piece.type };
+    if (move.castle === 'K') { nb[move.toR][5] = nb[move.toR][7]; nb[move.toR][7] = null; }
+    else if (move.castle === 'Q') { nb[move.toR][3] = nb[move.toR][0]; nb[move.toR][0] = null; }
+    return nb;
+  }
+
+  function getLegalMovesForSquare(r, c) {
+    const p = state.board[r][c];
+    if (!p || p.color !== state.turn) return [];
+    return generatePseudoMoves(state.board, r, c, state.castling, state.enPassant).filter(m => {
+      const nb = applyMoveToBoard(state.board, m, 'Q');
+      return !isInCheck(nb, p.color);
+    });
+  }
+
+  function getAllLegalMovesOn(b, color, castling, enPassant) {
+    const all = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (b[r][c]?.color === color) {
+          const pseudo = generatePseudoMoves(b, r, c, castling, enPassant);
+          for (const m of pseudo) {
+            const nb = applyMoveToBoard(b, m, 'Q');
+            if (!isInCheck(nb, color)) all.push(m);
+          }
+        }
+      }
+    }
+    return all;
+  }
+
+  function getAllLegalMoves(color) {
+    return getAllLegalMovesOn(state.board, color, state.castling, state.enPassant);
+  }
+
+  function evaluateBoard(b) {
+    let score = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (!p) continue;
+        const pstRow = p.color === 'w' ? r : 7 - r;
+        const val = (VAL[p.type] || 0) + (PST[p.type]?.[pstRow]?.[c] || 0);
+        score += p.color === 'w' ? val : -val;
+      }
+    }
+    return score;
+  }
+
+  function scoreMoveOrder(b, m) {
+    let s = 0;
+    if (m.promo) s += 800;
+    if (m.capture) {
+      const victim = m.enPassant ? b[m.fromR][m.toC] : b[m.toR][m.toC];
+      const attacker = b[m.fromR][m.fromC];
+      s += (VAL[victim?.type] || 0) * 10 - (VAL[attacker?.type] || 0);
+    }
+    if (m.castle) s += 120;
+    return s;
+  }
+
+  function alphaBeta(b, depth, alpha, beta, maximizing, castling, enPassant, deadline) {
+    if (depth === 0 || performance.now() > deadline) return evaluateBoard(b);
+    const color = maximizing ? 'w' : 'b';
+    const moves = getAllLegalMovesOn(b, color, castling, enPassant);
+    if (!moves.length) {
+      if (isInCheck(b, color)) return maximizing ? -99999 - depth * 100 : 99999 + depth * 100;
+      return 0;
+    }
+    moves.sort((a, z) => scoreMoveOrder(b, z) - scoreMoveOrder(b, a));
+
+    if (maximizing) {
+      let best = -Infinity;
+      for (const m of moves) {
+        const nb = applyMoveToBoard(b, m, 'Q');
+        const nextEp = m.doubleStep ? { r: (m.fromR + m.toR) / 2, c: m.fromC } : null;
+        const val = alphaBeta(nb, depth - 1, alpha, beta, false, castling, nextEp, deadline);
+        if (val > best) best = val;
+        if (best > alpha) alpha = best;
+        if (beta <= alpha) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (const m of moves) {
+        const nb = applyMoveToBoard(b, m, 'Q');
+        const nextEp = m.doubleStep ? { r: (m.fromR + m.toR) / 2, c: m.fromC } : null;
+        const val = alphaBeta(nb, depth - 1, alpha, beta, true, castling, nextEp, deadline);
+        if (val < best) best = val;
+        if (best < beta) beta = best;
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+  }
+
+  function pickAIMove(aiColor) {
+    const profile = AI_PROFILES[state.aiLevel] || AI_PROFILES.C;
+    const moves = getAllLegalMoves(aiColor);
+    if (!moves.length) return null;
+
+    if (profile.blunderRate > 0 && Math.random() < profile.blunderRate) {
+      const nonSuicide = moves.filter(m => {
+        const nb = applyMoveToBoard(state.board, m, 'Q');
+        return !isInCheck(nb, aiColor);
+      });
+      const pool = nonSuicide.length ? nonSuicide : moves;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    moves.sort((a, z) => scoreMoveOrder(state.board, z) - scoreMoveOrder(state.board, a));
+    const deadline = performance.now() + profile.timeMs;
+    let bestMove = moves[0];
+    const aiIsWhite = aiColor === 'w';
+
+    for (let d = 1; d <= profile.depth; d++) {
+      if (d > 1 && performance.now() > deadline) break;
+      let bestVal = aiIsWhite ? -Infinity : Infinity;
+      let currentBest = bestMove;
+      for (const m of moves) {
+        const nb = applyMoveToBoard(state.board, m, 'Q');
+        const nextEp = m.doubleStep ? { r: (m.fromR + m.toR) / 2, c: m.fromC } : null;
+        let val = alphaBeta(nb, d - 1, -Infinity, Infinity, !aiIsWhite, state.castling, nextEp, deadline);
+        if (profile.noise > 0) val += (Math.random() - 0.5) * profile.noise;
+        if (aiIsWhite ? val > bestVal : val < bestVal) {
+          bestVal = val;
+          currentBest = m;
+        }
+        if (d > 2 && performance.now() > deadline) break;
+      }
+      bestMove = currentBest;
+    }
+    return bestMove;
+  }
+
+  function formatClock(sec) {
+    if (state.baseTime === 0) return '∞';
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function updateClocksUI() {
+    const isFlipped = state.myColor === 'b';
+    const topColor = isFlipped ? 'w' : 'b';
+    const botColor = isFlipped ? 'b' : 'w';
+
+    document.getElementById('topName').textContent = topColor === state.myColor ? state.playerName : state.oppName;
+    document.getElementById('bottomName').textContent = botColor === state.myColor ? state.playerName : state.oppName;
+    document.getElementById('topColorDot').className = topColor === 'w'
+      ? 'w-3.5 h-3.5 rounded-full bg-white border-2 border-cyan-300 shrink-0'
+      : 'w-3.5 h-3.5 rounded-full bg-slate-900 border-2 border-slate-400 shrink-0';
+    document.getElementById('bottomColorDot').className = botColor === 'w'
+      ? 'w-3.5 h-3.5 rounded-full bg-white border-2 border-cyan-300 shrink-0'
+      : 'w-3.5 h-3.5 rounded-full bg-slate-900 border-2 border-slate-400 shrink-0';
+
+    const topClock = document.getElementById('topClock');
+    const botClock = document.getElementById('bottomClock');
+    topClock.textContent = formatClock(state.timeLeft[topColor]);
+    botClock.textContent = formatClock(state.timeLeft[botColor]);
+
+    document.getElementById('topBar').classList.toggle('clock-active', !state.gameOver && state.turn === topColor);
+    document.getElementById('bottomBar').classList.toggle('clock-active', !state.gameOver && state.turn === botColor);
+
+    topClock.classList.toggle('clock-low', state.baseTime > 0 && state.timeLeft[topColor] <= 20 && state.timeLeft[topColor] > 0);
+    botClock.classList.toggle('clock-low', state.baseTime > 0 && state.timeLeft[botColor] <= 20 && state.timeLeft[botColor] > 0);
+
+    document.getElementById('topCaptured').textContent = state.captured[topColor].map(t => UNICODE[botColor][t]).join('');
+    document.getElementById('bottomCaptured').textContent = state.captured[botColor].map(t => UNICODE[topColor][t]).join('');
+
+    document.getElementById('seriesMyName').textContent = state.playerName;
+    document.getElementById('seriesOppName').textContent = state.oppName;
+    document.getElementById('seriesMyWins').textContent = state.wins[state.myColor];
+    document.getElementById('seriesOppWins').textContent = state.wins[getAIColor()];
+  }
+
+  function startClockInterval() {
+    clearInterval(state.clockTimer);
+    if (state.baseTime === 0) return;
+    state.clockTimer = setInterval(() => {
+      if (state.gameOver) return;
+      state.timeLeft[state.turn] -= 1;
+      if (state.timeLeft[state.turn] <= 0) {
+        state.timeLeft[state.turn] = 0;
+        const loser = state.turn;
+        const winner = loser === 'w' ? 'b' : 'w';
+        finishGame(winner, `Waktu ${loser === 'w' ? 'Putih' : 'Hitam'} habis!`, false);
+      }
+      updateClocksUI();
+    }, 1000);
+  }
+
+  function renderBoard() {
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+    const isFlipped = state.myColor === 'b';
+    const checkKing = isInCheck(state.board, state.turn) ? findKing(state.board, state.turn) : null;
+
+    for (let i = 0; i < 8; i++) {
+      for (let j = 0; j < 8; j++) {
+        const r = isFlipped ? 7 - i : i;
+        const c = isFlipped ? 7 - j : j;
+        const sq = document.createElement('div');
+        sq.className = `sq ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+        if (state.lastMove && ((state.lastMove.fromR === r && state.lastMove.fromC === c) || (state.lastMove.toR === r && state.lastMove.toC === c))) {
+          sq.classList.add('last-move');
+        }
+        if (state.selected && state.selected.r === r && state.selected.c === c) sq.classList.add('selected');
+        if (checkKing && checkKing.r === r && checkKing.c === c) sq.classList.add('in-check');
+
+        const p = state.board[r][c];
+        if (p) {
+          const span = document.createElement('span');
+          span.className = p.color === 'w' ? 'piece-w' : 'piece-b';
+          span.textContent = UNICODE[p.color][p.type];
+          sq.appendChild(span);
+        }
+
+        const moveHint = state.legalMoves.find(m => m.toR === r && m.toC === c);
+        if (moveHint) {
+          const marker = document.createElement('div');
+          marker.className = moveHint.capture ? 'hint-ring' : 'hint-dot';
+          sq.appendChild(marker);
+        }
+
+        sq.addEventListener('click', () => handleSquareClick(r, c));
+        boardEl.appendChild(sq);
+      }
+    }
+
+    const status = document.getElementById('turnStatus');
+    if (!state.gameOver) {
+      if (state.aiThinking) {
+        status.textContent = `${state.oppName} sedang berpikir...`;
+        status.className = 'text-xs font-bold text-amber-300';
+      } else {
+        const sideLabel = state.turn === 'w' ? 'Putih' : 'Hitam';
+        status.textContent = checkKing ? `SKAK! Giliran ${sideLabel}` : `Giliran ${sideLabel}`;
+        status.className = checkKing ? 'text-xs font-bold text-rose-400' : 'text-xs font-semibold text-slate-300';
+      }
+    }
+    updateClocksUI();
+  }
+
+  function handleSquareClick(r, c) {
+    if (state.gameOver || state.pendingPromo || state.aiThinking) return;
+    if (state.mode === 'online' && state.turn !== state.myColor) return;
+    if (state.mode === 'ai' && state.turn !== state.myColor) return;
+
+    const chosenMove = state.legalMoves.find(m => m.toR === r && m.toC === c);
+    if (chosenMove) {
+      if (chosenMove.promo) openPromotionModal(chosenMove);
+      else executeMove(chosenMove, 'Q', true);
+      return;
+    }
+
+    const p = state.board[r][c];
+    if (p && p.color === state.turn) {
+      state.selected = { r, c };
+      state.legalMoves = getLegalMovesForSquare(r, c);
+      renderBoard();
+    } else {
+      state.selected = null;
+      state.legalMoves = [];
+      renderBoard();
+    }
+  }
+
+  function openPromotionModal(move) {
+    state.pendingPromo = move;
+    const box = document.getElementById('promoChoices');
+    box.innerHTML = '';
+    for (const t of ['Q', 'R', 'B', 'N']) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-arcade w-14 h-14 rounded-2xl bg-slate-800 border-2 border-slate-600 text-3xl flex items-center justify-center hover:border-amber-400';
+      btn.textContent = UNICODE[state.turn][t];
+      btn.onclick = () => {
+        document.getElementById('modalPromo').classList.add('hidden');
+        const m = state.pendingPromo;
+        state.pendingPromo = null;
+        executeMove(m, t, true);
+      };
+      box.appendChild(btn);
+    }
+    document.getElementById('modalPromo').classList.remove('hidden');
+  }
+
+  function scheduleAIMoveIfNeeded() {
+    if (state.mode !== 'ai' || state.gameOver || state.turn !== getAIColor()) return;
+    state.aiThinking = true;
+    renderBoard();
+    setTimeout(() => {
+      const pick = pickAIMove(getAIColor());
+      state.aiThinking = false;
+      if (pick && !state.gameOver) executeMove(pick, 'Q', false);
+    }, 110);
+  }
+
+  function executeMove(move, promoType = 'Q', emitRemote = false) {
+    state.history.push({
+      board: cloneBoard(state.board),
+      turn: state.turn,
+      castling: { ...state.castling },
+      enPassant: state.enPassant ? { ...state.enPassant } : null,
+      lastMove: state.lastMove ? { ...state.lastMove } : null,
+      captured: { w: [...state.captured.w], b: [...state.captured.b] },
+      timeLeft: { ...state.timeLeft }
+    });
+
+    const movingPiece = state.board[move.fromR][move.fromC];
+    const targetPiece = move.enPassant ? state.board[move.fromR][move.toC] : state.board[move.toR][move.toC];
+    if (targetPiece) state.captured[movingPiece.color].push(targetPiece.type);
+
+    state.board = applyMoveToBoard(state.board, move, promoType);
+
+    if (movingPiece.type === 'K') {
+      if (movingPiece.color === 'w') { state.castling.wK = false; state.castling.wQ = false; }
+      else { state.castling.bK = false; state.castling.bQ = false; }
+    }
+    if (move.fromR === 7 && move.fromC === 0) state.castling.wQ = false;
+    if (move.fromR === 7 && move.fromC === 7) state.castling.wK = false;
+    if (move.fromR === 0 && move.fromC === 0) state.castling.bQ = false;
+    if (move.fromR === 0 && move.fromC === 7) state.castling.bK = false;
+
+    state.enPassant = move.doubleStep ? { r: (move.fromR + move.toR) / 2, c: move.fromC } : null;
+    state.lastMove = { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC };
+    state.selected = null;
+    state.legalMoves = [];
+    state.turn = state.turn === 'w' ? 'b' : 'w';
+
+    playTone(targetPiece ? 260 : 420, 0.06, 'triangle', 0.09);
+
+    if (emitRemote && state.mode === 'online') {
+      sendP2P({ type: 'move', move, promoType, timeLeft: state.timeLeft });
+    }
+
+    const legalNext = getAllLegalMoves(state.turn);
+    if (legalNext.length === 0) {
+      if (isInCheck(state.board, state.turn)) {
+        const winner = state.turn === 'w' ? 'b' : 'w';
+        finishGame(winner, `Skakmat! ${winner === 'w' ? 'Putih' : 'Hitam'} menang.`, false);
+      } else {
+        finishGame('draw', 'Remis (Stalemate)!', false);
+      }
+      renderBoard();
+      return;
+    }
+
+    renderBoard();
+    scheduleAIMoveIfNeeded();
+  }
+
+  function finishGame(winner, reason, fromRemote = false) {
+    if (state.gameOver) return;
+    state.gameOver = true;
+    state.aiThinking = false;
+    clearInterval(state.clockTimer);
+
+    if (state.scoredMatchId !== state.matchId && (winner === 'w' || winner === 'b')) {
+      state.scoredMatchId = state.matchId;
+      state.wins[winner] += 1;
+    }
+
+    if (!fromRemote && state.mode === 'online') {
+      sendP2P({ type: 'gameover', winner, reason, matchId: state.matchId });
+    }
+
+    const isWin = winner === state.myColor;
+    playTone(winner === 'draw' ? 400 : (isWin ? 660 : 200), 0.18, 'triangle', 0.12);
+
+    document.getElementById('resEmoji').textContent = winner === 'draw' ? '🤝' : (isWin ? '🏆' : '😵');
+    document.getElementById('resTitle').textContent = winner === 'draw'
+      ? 'REMIS'
+      : (state.mode === 'local' ? `${winner === 'w' ? 'PUTIH' : 'HITAM'} MENANG!` : (isWin ? 'KAMU MENANG!' : 'KAMU KALAH'));
+    document.getElementById('resDesc').textContent = reason;
+    document.getElementById('resSeries').textContent = `Total Menang: ${state.playerName} ${state.wins[state.myColor]} - ${state.wins[getAIColor()]} ${state.oppName}`;
+    document.getElementById('modalResult').classList.remove('hidden');
+    updateClocksUI();
+  }
+
+  function startNewMatch() {
+    state.board = createInitialBoard();
+    state.turn = 'w';
+    state.castling = { wK: true, wQ: true, bK: true, bQ: true };
+    state.enPassant = null;
+    state.selected = null;
+    state.legalMoves = [];
+    state.lastMove = null;
+    state.captured = { w: [], b: [] };
+    state.history = [];
+    state.gameOver = false;
+    state.aiThinking = false;
+    state.pendingPromo = null;
+    state.timeLeft = { w: state.baseTime, b: state.baseTime };
+    showScreen('game');
+    renderBoard();
+    startClockInterval();
+    scheduleAIMoveIfNeeded();
+  }
+
+  function cleanupPeer() {
+    clearInterval(state.clockTimer);
+    if (state.conn) { try { state.conn.close(); } catch (_) {} state.conn = null; }
+    if (state.peer) { try { state.peer.destroy(); } catch (_) {} state.peer = null; }
+  }
+
+  function sendP2P(payload) {
+    if (state.conn && state.conn.open) {
+      try { state.conn.send(payload); } catch (_) {}
+    }
+  }
+
+  function bindConn(conn) {
+    state.conn = conn;
+    conn.on('open', () => {
+      sendP2P({ type: 'hello', name: state.playerName });
+      if (state.myColor === 'w') {
+        sendP2P({ type: 'start', baseTime: state.baseTime, matchId: state.matchId, hostName: state.playerName });
+        startNewMatch();
+      }
+    });
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'hello') {
+        state.oppName = msg.name || 'Lawan';
+        updateClocksUI();
+      } else if (msg.type === 'start') {
+        state.baseTime = msg.baseTime ?? state.baseTime;
+        state.matchId = msg.matchId || state.matchId;
+        if (msg.hostName) state.oppName = msg.hostName;
+        startNewMatch();
+      } else if (msg.type === 'move') {
+        if (msg.timeLeft) state.timeLeft = msg.timeLeft;
+        executeMove(msg.move, msg.promoType || 'Q', false);
+      } else if (msg.type === 'gameover') {
+        finishGame(msg.winner, msg.reason, true);
+      }
+    });
+    conn.on('close', () => {
+      if (state.mode === 'online' && !state.gameOver) showToast('Koneksi lawan terputus.');
+    });
+  }
+
+  document.getElementById('btnSound').onclick = () => {
+    soundEnabled = !soundEnabled;
+    document.getElementById('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
+  };
+
+  document.getElementById('btnSoloAI').onclick = () => {
+    cleanupPeer();
+    state.mode = 'ai';
+    state.aiLevel = document.getElementById('selectAiLevel').value;
+    state.myColor = document.getElementById('selectAiSide').value === 'b' ? 'b' : 'w';
+    state.baseTime = parseInt(document.getElementById('selectTime').value, 10);
+    state.playerName = document.getElementById('nameInput').value.trim() || 'Kamu';
+    state.oppName = (AI_PROFILES[state.aiLevel] || AI_PROFILES.C).label;
+    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    startNewMatch();
+  };
+
+  document.getElementById('btnLocal2P').onclick = () => {
+    cleanupPeer();
+    state.mode = 'local';
+    state.myColor = 'w';
+    state.baseTime = parseInt(document.getElementById('selectTime').value, 10);
+    state.playerName = document.getElementById('nameInput').value.trim() || 'Putih';
+    state.oppName = 'Hitam';
+    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    startNewMatch();
+  };
+
+  document.getElementById('btnCreateRoom').onclick = () => {
+    cleanupPeer();
+    state.mode = 'online';
+    state.myColor = 'w';
+    state.baseTime = parseInt(document.getElementById('selectTime').value, 10);
+    state.playerName = document.getElementById('nameInput').value.trim() || 'Putih';
+    state.oppName = 'Hitam';
+    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+    state.roomCode = code;
+    document.getElementById('roomBadge').textContent = code;
+    document.getElementById('waitCode').textContent = code;
+    document.getElementById('waitTitle').textContent = 'Menunggu Lawan...';
+    showScreen('waiting');
+
+    state.peer = new Peer(ROOM_PREFIX + code);
+    state.peer.on('connection', bindConn);
+    state.peer.on('error', () => { showToast('Gagal membuat room.'); leaveToLobby(); });
+  };
+
+  document.getElementById('btnJoinRoom').onclick = () => {
+    const code = document.getElementById('codeInput').value.trim().toUpperCase();
+    if (code.length !== 4) { showToast('Masukkan kode 4 huruf.'); return; }
+    cleanupPeer();
+    state.mode = 'online';
+    state.myColor = 'b';
+    state.roomCode = code;
+    state.playerName = document.getElementById('nameInput').value.trim() || 'Hitam';
+    state.oppName = 'Putih';
+    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    document.getElementById('roomBadge').textContent = code;
+    document.getElementById('waitCode').textContent = code;
+    document.getElementById('waitTitle').textContent = 'Menghubungkan...';
+    showScreen('waiting');
+
+    state.peer = new Peer();
+    state.peer.on('open', () => bindConn(state.peer.connect(ROOM_PREFIX + code, { reliable: true })));
+    state.peer.on('error', () => { showToast('Room tidak ditemukan.'); leaveToLobby(); });
+  };
+
+  document.getElementById('btnCopyCode').onclick = () => {
+    navigator.clipboard?.writeText(state.roomCode).catch(() => {});
+    showToast(`Kode ${state.roomCode} disalin!`);
+  };
+
+  document.getElementById('btnUndo').onclick = () => {
+    if (state.mode === 'online' || state.gameOver || state.aiThinking || !state.history.length) return;
+    const steps = state.mode === 'ai'
+      ? Math.min(state.history.length, state.turn === state.myColor ? 2 : 1)
+      : 1;
+    let prev = null;
+    for (let i = 0; i < steps; i++) prev = state.history.pop();
+    if (prev) {
+      state.board = prev.board;
+      state.turn = prev.turn;
+      state.castling = prev.castling;
+      state.enPassant = prev.enPassant;
+      state.lastMove = prev.lastMove;
+      state.captured = prev.captured;
+      state.timeLeft = prev.timeLeft;
+      state.selected = null;
+      state.legalMoves = [];
+      renderBoard();
+    }
+  };
+
+  document.getElementById('btnResign').onclick = () => {
+    if (state.gameOver) return;
+    const loser = state.mode === 'local' ? state.turn : state.myColor;
+    const winner = loser === 'w' ? 'b' : 'w';
+    finishGame(winner, `${loser === 'w' ? 'Putih' : 'Hitam'} menyerah.`, false);
+  };
+
+  document.getElementById('btnRematch').onclick = () => {
+    state.matchId += 1;
+    if (state.mode === 'online') {
+      sendP2P({ type: 'start', baseTime: state.baseTime, matchId: state.matchId, hostName: state.playerName });
+    }
+    startNewMatch();
+  };
+
+  function leaveToLobby() {
+    cleanupPeer();
+    state.roomCode = '';
+    state.gameOver = true;
+    showScreen('lobby');
+  }
+
+  document.getElementById('btnHome').onclick = leaveToLobby;
+  document.getElementById('btnCancelRoom').onclick = leaveToLobby;
+  document.getElementById('btnResultHome').onclick = leaveToLobby;
+
+  showScreen('lobby');
+</script>
+</body>
+</html>
