@@ -163,7 +163,7 @@
     <div class="arcade-panel rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
       <div class="text-center">
         <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-semibold mb-2">
-          <span>⏱</span> Jam Catur • 10+ Level AI • Skor Ronde
+          <span>⏱</span> Jam Catur • Tukar Bidak • Skor Ronde
         </div>
         <h2 class="font-game text-2xl sm:text-3xl text-white">Catur Senggang</h2>
         <p class="text-xs sm:text-sm text-slate-400 mt-1">
@@ -282,7 +282,7 @@
       </div>
     </div>
 
-    <!-- Top Player Bar (Opponent / Black) -->
+    <!-- Top Player Bar -->
     <div id="topBar" class="w-full arcade-panel rounded-2xl px-3 py-2 flex items-center justify-between gap-2 transition-all">
       <div class="flex items-center gap-2 min-w-0">
         <span id="topColorDot" class="w-3.5 h-3.5 rounded-full bg-slate-900 border-2 border-slate-400 shrink-0"></span>
@@ -301,7 +301,7 @@
       <div id="board" class="chess-grid"></div>
     </div>
 
-    <!-- Bottom Player Bar (Me / White) -->
+    <!-- Bottom Player Bar -->
     <div id="bottomBar" class="w-full arcade-panel rounded-2xl px-3 py-2 flex items-center justify-between gap-2 transition-all">
       <div class="flex items-center gap-2 min-w-0">
         <span id="bottomColorDot" class="w-3.5 h-3.5 rounded-full bg-white border-2 border-cyan-300 shrink-0"></span>
@@ -349,7 +349,7 @@
       </div>
       <div class="flex flex-col gap-2">
         <button id="btnRematch" type="button" class="btn-arcade w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-game text-lg shadow-lg">
-          Main Lagi (Rematch)
+          Main Lagi (Tukar Bidak)
         </button>
         <button id="btnResultHome" type="button" class="btn-arcade w-full py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-semibold text-slate-200">
           Kembali ke Menu
@@ -473,6 +473,8 @@
 
   const state = {
     mode: 'ai',
+    role: 'p1', // 'p1' (host) | 'p2' (guest)
+    hostWhiteRole: 'p1', // swaps each online rematch
     aiLevel: 'C',
     myColor: 'w',
     playerName: 'Putih',
@@ -491,7 +493,7 @@
     history: [],
     gameOver: false,
     aiThinking: false,
-    wins: { w: 0, b: 0 },
+    playerWins: { me: 0, opp: 0 },
     matchId: 1,
     scoredMatchId: 0,
     pendingPromo: null,
@@ -810,8 +812,11 @@
     const topColor = isFlipped ? 'w' : 'b';
     const botColor = isFlipped ? 'b' : 'w';
 
-    document.getElementById('topName').textContent = topColor === state.myColor ? state.playerName : state.oppName;
-    document.getElementById('bottomName').textContent = botColor === state.myColor ? state.playerName : state.oppName;
+    const topTag = topColor === 'w' ? '♔' : '♚';
+    const botTag = botColor === 'w' ? '♔' : '♚';
+    document.getElementById('topName').textContent = `${topTag} ${topColor === state.myColor ? state.playerName : state.oppName}`;
+    document.getElementById('bottomName').textContent = `${botTag} ${botColor === state.myColor ? state.playerName : state.oppName}`;
+
     document.getElementById('topColorDot').className = topColor === 'w'
       ? 'w-3.5 h-3.5 rounded-full bg-white border-2 border-cyan-300 shrink-0'
       : 'w-3.5 h-3.5 rounded-full bg-slate-900 border-2 border-slate-400 shrink-0';
@@ -835,8 +840,8 @@
 
     document.getElementById('seriesMyName').textContent = state.playerName;
     document.getElementById('seriesOppName').textContent = state.oppName;
-    document.getElementById('seriesMyWins').textContent = state.wins[state.myColor];
-    document.getElementById('seriesOppWins').textContent = state.wins[getAIColor()];
+    document.getElementById('seriesMyWins').textContent = state.playerWins.me;
+    document.getElementById('seriesOppWins').textContent = state.playerWins.opp;
   }
 
   function startClockInterval() {
@@ -1024,7 +1029,8 @@
 
     if (state.scoredMatchId !== state.matchId && (winner === 'w' || winner === 'b')) {
       state.scoredMatchId = state.matchId;
-      state.wins[winner] += 1;
+      if (winner === state.myColor) state.playerWins.me += 1;
+      else state.playerWins.opp += 1;
     }
 
     if (!fromRemote && state.mode === 'online') {
@@ -1039,7 +1045,7 @@
       ? 'REMIS'
       : (state.mode === 'local' ? `${winner === 'w' ? 'PUTIH' : 'HITAM'} MENANG!` : (isWin ? 'KAMU MENANG!' : 'KAMU KALAH'));
     document.getElementById('resDesc').textContent = reason;
-    document.getElementById('resSeries').textContent = `Total Menang: ${state.playerName} ${state.wins[state.myColor]} - ${state.wins[getAIColor()]} ${state.oppName}`;
+    document.getElementById('resSeries').textContent = `Total Menang: ${state.playerName} ${state.playerWins.me} - ${state.playerWins.opp} ${state.oppName}`;
     document.getElementById('modalResult').classList.remove('hidden');
     updateClocksUI();
   }
@@ -1076,13 +1082,32 @@
     }
   }
 
+  function applyOnlineMatchConfig(msg) {
+    state.baseTime = msg.baseTime ?? state.baseTime;
+    state.matchId = msg.matchId || state.matchId;
+    if (msg.hostName) state.oppName = msg.hostName;
+    if (msg.whiteRole) {
+      state.hostWhiteRole = msg.whiteRole;
+      state.myColor = state.role === msg.whiteRole ? 'w' : 'b';
+    }
+    startNewMatch();
+    showToast(`Ronde ${state.matchId}: Kamu pakai ${state.myColor === 'w' ? 'Putih (♔)' : 'Hitam (♚)'}`);
+  }
+
   function bindConn(conn) {
     state.conn = conn;
     conn.on('open', () => {
       sendP2P({ type: 'hello', name: state.playerName });
-      if (state.myColor === 'w') {
-        sendP2P({ type: 'start', baseTime: state.baseTime, matchId: state.matchId, hostName: state.playerName });
-        startNewMatch();
+      if (state.role === 'p1') {
+        const payload = {
+          type: 'start',
+          baseTime: state.baseTime,
+          matchId: state.matchId,
+          whiteRole: state.hostWhiteRole,
+          hostName: state.playerName
+        };
+        sendP2P(payload);
+        applyOnlineMatchConfig(payload);
       }
     });
     conn.on('data', (msg) => {
@@ -1091,10 +1116,7 @@
         state.oppName = msg.name || 'Lawan';
         updateClocksUI();
       } else if (msg.type === 'start') {
-        state.baseTime = msg.baseTime ?? state.baseTime;
-        state.matchId = msg.matchId || state.matchId;
-        if (msg.hostName) state.oppName = msg.hostName;
-        startNewMatch();
+        applyOnlineMatchConfig(msg);
       } else if (msg.type === 'move') {
         if (msg.timeLeft) state.timeLeft = msg.timeLeft;
         executeMove(msg.move, msg.promoType || 'Q', false);
@@ -1120,7 +1142,7 @@
     state.baseTime = parseInt(document.getElementById('selectTime').value, 10);
     state.playerName = document.getElementById('nameInput').value.trim() || 'Kamu';
     state.oppName = (AI_PROFILES[state.aiLevel] || AI_PROFILES.C).label;
-    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    state.playerWins = { me: 0, opp: 0 }; state.matchId = 1; state.scoredMatchId = 0;
     startNewMatch();
   };
 
@@ -1131,18 +1153,20 @@
     state.baseTime = parseInt(document.getElementById('selectTime').value, 10);
     state.playerName = document.getElementById('nameInput').value.trim() || 'Putih';
     state.oppName = 'Hitam';
-    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    state.playerWins = { me: 0, opp: 0 }; state.matchId = 1; state.scoredMatchId = 0;
     startNewMatch();
   };
 
   document.getElementById('btnCreateRoom').onclick = () => {
     cleanupPeer();
     state.mode = 'online';
+    state.role = 'p1';
+    state.hostWhiteRole = 'p1';
     state.myColor = 'w';
     state.baseTime = parseInt(document.getElementById('selectTime').value, 10);
-    state.playerName = document.getElementById('nameInput').value.trim() || 'Putih';
-    state.oppName = 'Hitam';
-    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    state.playerName = document.getElementById('nameInput').value.trim() || 'Pemain 1';
+    state.oppName = 'Pemain 2';
+    state.playerWins = { me: 0, opp: 0 }; state.matchId = 1; state.scoredMatchId = 0;
     const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     state.roomCode = code;
     document.getElementById('roomBadge').textContent = code;
@@ -1160,11 +1184,13 @@
     if (code.length !== 4) { showToast('Masukkan kode 4 huruf.'); return; }
     cleanupPeer();
     state.mode = 'online';
+    state.role = 'p2';
+    state.hostWhiteRole = 'p1';
     state.myColor = 'b';
     state.roomCode = code;
-    state.playerName = document.getElementById('nameInput').value.trim() || 'Hitam';
-    state.oppName = 'Putih';
-    state.wins = { w: 0, b: 0 }; state.matchId = 1; state.scoredMatchId = 0;
+    state.playerName = document.getElementById('nameInput').value.trim() || 'Pemain 2';
+    state.oppName = 'Pemain 1';
+    state.playerWins = { me: 0, opp: 0 }; state.matchId = 1; state.scoredMatchId = 0;
     document.getElementById('roomBadge').textContent = code;
     document.getElementById('waitCode').textContent = code;
     document.getElementById('waitTitle').textContent = 'Menghubungkan...';
@@ -1209,10 +1235,20 @@
   };
 
   document.getElementById('btnRematch').onclick = () => {
-    state.matchId += 1;
     if (state.mode === 'online') {
-      sendP2P({ type: 'start', baseTime: state.baseTime, matchId: state.matchId, hostName: state.playerName });
+      const nextWhiteRole = state.hostWhiteRole === 'p1' ? 'p2' : 'p1';
+      const payload = {
+        type: 'start',
+        baseTime: state.baseTime,
+        matchId: state.matchId + 1,
+        whiteRole: nextWhiteRole,
+        hostName: state.playerName
+      };
+      sendP2P(payload);
+      applyOnlineMatchConfig(payload);
+      return;
     }
+    state.matchId += 1;
     startNewMatch();
   };
 
